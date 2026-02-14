@@ -1,0 +1,7 @@
+---
+description: Commit message policy
+globs:
+alwaysApply: true
+---
+- Do not mention Cursor, AI, assistant, or agents in commit messages.
+- Keep messages neutral and descriptive.

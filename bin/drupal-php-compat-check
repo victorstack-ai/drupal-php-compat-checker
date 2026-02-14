@@ -1,0 +1,80 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use DrupalPhpCompatChecker\CompatibilityChecker;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$args = $argv;
+array_shift($args);
+
+$projectPath = null;
+$patches = [];
+$format = 'text';
+$failOn = 'error';
+
+for ($i = 0; $i < count($args); $i++) {
+    $arg = $args[$i];
+    if ($arg === '--patch' && isset($args[$i + 1])) {
+        $patches[] = $args[$i + 1];
+        $i++;
+        continue;
+    }
+    if ($arg === '--format' && isset($args[$i + 1])) {
+        $format = strtolower($args[$i + 1]);
+        $i++;
+        continue;
+    }
+    if ($arg === '--fail-on' && isset($args[$i + 1])) {
+        $failOn = strtolower($args[$i + 1]);
+        $i++;
+        continue;
+    }
+    if ($projectPath === null && !str_starts_with($arg, '--')) {
+        $projectPath = $arg;
+    }
+}
+
+if ($projectPath === null) {
+    fwrite(STDERR, "Usage: drupal-php-compat-check <project_path> [--patch file.patch] [--format text|json] [--fail-on warning|error]\n");
+    exit(2);
+}
+
+$checker = new CompatibilityChecker();
+$issues = $checker->scanProject($projectPath, $patches);
+
+if ($format === 'json') {
+    echo json_encode($issues, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL;
+} else {
+    if (count($issues) === 0) {
+        echo "No compatibility issues found for PHP 8.4/8.5.\n";
+    } else {
+        foreach ($issues as $issue) {
+            $line = $issue['line'] === null ? '-' : (string) $issue['line'];
+            echo sprintf(
+                "[%s] %s:%s %s (%s)\n",
+                strtoupper($issue['severity']),
+                $issue['file'],
+                $line,
+                $issue['message'],
+                $issue['rule']
+            );
+        }
+    }
+}
+
+$exitCode = 0;
+foreach ($issues as $issue) {
+    if ($failOn === 'warning') {
+        $exitCode = 1;
+        break;
+    }
+    if ($issue['severity'] === 'error') {
+        $exitCode = 1;
+        break;
+    }
+}
+
+exit($exitCode);
